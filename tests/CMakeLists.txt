@@ -12,7 +12,7 @@ target_link_libraries(zither_tests PRIVATE zither_core Catch2::Catch2WithMain)
 # Session save/load compatibility. This links JUCE and the whole plugin, so it is a separate, slower target
 # that keeps zither_tests quick to iterate on.
 juce_add_console_app(zither_plugin_tests)
-target_sources(zither_plugin_tests PRIVATE PluginStateTests.cpp ${ZITHER_PLUGIN_SOURCES})
+target_sources(zither_plugin_tests PRIVATE PluginStateTests.cpp DolphinPodTests.cpp ${ZITHER_PLUGIN_SOURCES})
 target_compile_definitions(zither_plugin_tests PRIVATE
     ${ZITHER_JUCE_DEFINITIONS}
     JucePlugin_Name="Zither Aquatica")

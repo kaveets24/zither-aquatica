@@ -105,6 +105,7 @@ filters to waveguide strings, with links into the code.
 
 Open water under a rippling surface, with slow swells rolling past below. The strings hang in the water: they vibrate as they
 ring, send ripples and bubbles from where they were struck, and can be played by dragging across them.
+Keep playing and small dolphins swim by to listen. Stop, and they wander off.
 One frosted-glass panel holds paged controls (tune · strike · string · strum · space). The **visuals** toggle
 freezes the scene into a still, low-CPU frame. See [CLAUDE.md](CLAUDE.md) for the design language and core values.
 

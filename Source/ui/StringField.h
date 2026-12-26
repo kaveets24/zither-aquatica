@@ -5,6 +5,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <array>
+#include <optional>
 
 namespace zither::ui
 {
@@ -21,6 +22,9 @@ public:
 
     /** Called from the editor's timer: polls the processor and advances the animation. */
     void update (double deltaSeconds, bool animate);
+
+    /** Where a string was struck during the last update(), from MIDI or by hand, or nothing if none was. */
+    std::optional<juce::Point<float>> getLatestStrike() const noexcept { return latestStrike; }
 
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
@@ -64,6 +68,7 @@ private:
     Tuning tuning;
     TuningSettings tuningSettings;
     bool animating = false;
+    std::optional<juce::Point<float>> latestStrike;
 
     std::array<StringVisual, kMaxStrings> strings;
     std::array<Ripple, 48> ripples;

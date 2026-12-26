@@ -29,6 +29,7 @@ ZitherAudioProcessorEditor::ZitherAudioProcessorEditor (ZitherAudioProcessor& p)
     setLookAndFeel (&lookAndFeel);
 
     addAndMakeVisible (scene);
+    addAndMakeVisible (dolphins);
     addAndMakeVisible (stringField);
     addAndMakeVisible (controls);
     addAndMakeVisible (visualsToggle);
@@ -87,6 +88,13 @@ void ZitherAudioProcessorEditor::timerCallback()
 
     stringField.update (dt, animate);
 
+    // The dolphins share the string field's bounds, so strike positions need no conversion. The scene's repaint
+    // covers them.
+    if (animate)
+        dolphins.update (dt, stringField.getLatestStrike());
+    else
+        dolphins.clear();
+
     if (const auto latest = tuningSummary(); latest != summary)
     {
         summary = latest;
@@ -129,5 +137,6 @@ void ZitherAudioProcessorEditor::resized()
     const int panelWidth = juce::jmin (panel.getWidth() - 2 * kPanelMargin, 820);
     controls.setBounds (panel.withSizeKeepingCentre (panelWidth, kPanelHeight).translated (0, -kPanelMargin / 2));
 
+    dolphins.setBounds (area);
     stringField.setBounds (area);
 }

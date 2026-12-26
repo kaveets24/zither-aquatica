@@ -63,6 +63,9 @@ blobs: everything is translucent water and light.
   vibrate with their real decay, send ripples out from the strike point, and release bubbles. Root strings are
   tinted coral, as harps mark their C strings. The **visuals** toggle (saved with the session) freezes all
   animation for a calm, static, low-CPU view. The strings stay playable either way.
+- **Dolphins come to listen.** A few small ones swim in now and then while someone is playing, pass back and forth near
+  the struck strings, and leave a few seconds after the playing stops. They follow strikes, not ringing. They stay small,
+  translucent and behind the strings, never more than three at once, and the visuals toggle sends them away.
 - **Motion has two speeds.** The world moves *slowly* (waves, light, drifting bubbles: periods of seconds to
   minutes). Only the strings shimmer quickly, and only while they sound.
 - **Palette** (`ui/Palette.h`): abyss `#040f1c` · deep water `#0a2a3d` · lagoon `#12485a` · aqua `#7fe7d9` ·
@@ -81,8 +84,9 @@ Source/
   tuning/             JUCE-free: Tuning, Strummer
   fx/                 FxChain (JUCE dsp)
   ui/                 Palette, AquaLookAndFeel, WaterScene (surface waves, light, swells),
+                      DolphinPod (curious visitors that follow the playing),
                       StringField (strings visualizer + touch strumming), ControlPanel (paged controls)
-tests/                Catch2 tests: the core (zither_tests) and session state compatibility (zither_plugin_tests)
+tests/                Catch2 tests: the core (zither_tests) plus session state and dolphin behaviour (zither_plugin_tests)
 docs/wiki/            Learning wiki: one page per DSP concept, linked to the code
 packaging/            Installers: macos/build-pkg.sh (.pkg), windows/ZitherAquatica.iss (Inno Setup)
 ```

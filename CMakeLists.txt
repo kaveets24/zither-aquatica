@@ -78,6 +78,7 @@ set(ZITHER_PLUGIN_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/fx/FxChain.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/ui/AquaLookAndFeel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/ui/ControlPanel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Source/ui/DolphinPod.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/ui/StringField.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/ui/WaterScene.cpp)
 set(ZITHER_JUCE_DEFINITIONS
