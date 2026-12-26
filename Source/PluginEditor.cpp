@@ -33,10 +33,19 @@ ZitherAudioProcessorEditor::ZitherAudioProcessorEditor (ZitherAudioProcessor& p)
     addAndMakeVisible (stringField);
     addAndMakeVisible (controls);
     addAndMakeVisible (visualsToggle);
+    addChildComponent (xoneK3Toggle);
 
     const bool visuals = state.getProperty (ZitherAudioProcessor::visualsProperty, true);
     visualsToggle.setToggleState (visuals, juce::dontSendNotification);
     visualsToggle.onClick = [this] { setVisualsEnabled (visualsToggle.getToggleState()); };
+
+    xoneK3Toggle.onClick = [this] { zitherProcessor.setXoneK3Enabled (xoneK3Toggle.getToggleState()); };
+    controls.onPageChosen = [this] (int page) { zitherProcessor.getXoneK3().setPage (page); };
+
+    // The K3 follows the window the player last opened or clicked in.
+    addMouseListener (this, true);
+    zitherProcessor.getXoneK3().claim();
+    updateXoneK3();
 
     summary = tuningSummary();
     lastTick = juce::Time::getMillisecondCounterHiRes();
@@ -50,6 +59,7 @@ ZitherAudioProcessorEditor::ZitherAudioProcessorEditor (ZitherAudioProcessor& p)
 ZitherAudioProcessorEditor::~ZitherAudioProcessorEditor()
 {
     stopTimer();
+    removeMouseListener (this);
     setLookAndFeel (nullptr);
 }
 
@@ -57,6 +67,26 @@ void ZitherAudioProcessorEditor::setVisualsEnabled (bool enabled)
 {
     zitherProcessor.getParameters().state.setProperty (ZitherAudioProcessor::visualsProperty, enabled, nullptr);
     scene.repaint();
+}
+
+void ZitherAudioProcessorEditor::mouseDown (const juce::MouseEvent&)
+{
+    zitherProcessor.getXoneK3().claim();
+}
+
+void ZitherAudioProcessorEditor::updateXoneK3()
+{
+    const auto& k3 = zitherProcessor.getXoneK3();
+    const bool enabled = k3.isEnabled();
+
+    xoneK3Toggle.setVisible (enabled || xoneK3Hub->isPresent());
+    xoneK3Toggle.setToggleState (enabled, juce::dontSendNotification);
+    xoneK3Toggle.setButtonText (! enabled || xoneK3Hub->isOpen() ? "k3"
+                                : xoneK3Hub->isPresent()         ? "k3 in use"
+                                                                 : "k3 unplugged");
+
+    controls.showPage (k3.getPage());
+    controls.setMarkedBank (k3.isLive() ? k3.getBank() : -1);
 }
 
 juce::String ZitherAudioProcessorEditor::tuningSummary() const
@@ -78,6 +108,8 @@ void ZitherAudioProcessorEditor::timerCallback()
     const double now = juce::Time::getMillisecondCounterHiRes();
     const double dt = juce::jlimit (0.0, 0.1, (now - lastTick) * 0.001);
     lastTick = now;
+
+    updateXoneK3();
 
     const bool animate = visualsToggle.getToggleState();
     if (animate)
@@ -117,7 +149,7 @@ void ZitherAudioProcessorEditor::paintOverChildren (juce::Graphics& g)
 
     g.setColour (zither::ui::palette::mist.withAlpha (0.75f));
     g.setFont (zither::ui::palette::font (12.0f, 0.18f));
-    g.drawText (summary, header.withTrimmedRight (120), juce::Justification::centredLeft);
+    g.drawText (summary, header.withTrimmedRight (250), juce::Justification::centredLeft);
 }
 
 void ZitherAudioProcessorEditor::resized()
@@ -132,6 +164,7 @@ void ZitherAudioProcessorEditor::resized()
 
     auto header = area.removeFromTop (kHeaderHeight);
     visualsToggle.setBounds (header.removeFromRight (130).reduced (16, 12));
+    xoneK3Toggle.setBounds (header.removeFromRight (150).reduced (0, 12));
 
     auto panel = area.removeFromBottom (kPanelHeight + kPanelMargin);
     const int panelWidth = juce::jmin (panel.getWidth() - 2 * kPanelMargin, 820);

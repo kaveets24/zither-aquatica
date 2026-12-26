@@ -1,6 +1,8 @@
 #include "ControlPanel.h"
 #include "Palette.h"
-#include "../Parameters.h"
+#include "ControlPages.h"
+
+#include <utility>
 
 namespace zither::ui
 {
@@ -9,7 +11,9 @@ namespace
     using Apvts = juce::AudioProcessorValueTreeState;
 
     constexpr int kTabHeight = 30;
+    constexpr int kTabWidth = 116;
     constexpr int kCellWidth = 92;
+    constexpr int kGroupGap = 24;
     constexpr int kNameHeight = 16;
     constexpr int kValueHeight = 14;
 
@@ -116,41 +120,6 @@ namespace
         juce::ToggleButton toggle;
         std::unique_ptr<Apvts::ButtonAttachment> attachment;
     };
-
-    enum class Kind { knob, choice, toggle };
-
-    struct ControlSpec
-    {
-        Kind kind;
-        const char* id;
-        const char* name;
-    };
-
-    struct PageSpec
-    {
-        const char* title;
-        std::vector<ControlSpec> controls;
-    };
-
-    std::vector<PageSpec> pageSpecs()
-    {
-        using namespace zither::param;
-        return {
-            { "tune",   { { Kind::choice, root, "root" }, { Kind::choice, mode, "mode" },
-                          { Kind::knob, numStrings, "strings" }, { Kind::knob, lowestOctave, "octave" } } },
-            { "strike", { { Kind::choice, exciter, "strike" }, { Kind::knob, hardness, "hardness" },
-                          { Kind::knob, strikePos, "position" } } },
-            { "string", { { Kind::knob, decay, "decay" }, { Kind::knob, brightness, "brightness" },
-                          { Kind::knob, inharmonicity, "stiffness" }, { Kind::knob, damping, "damping" } } },
-            { "strum",  { { Kind::toggle, strum, "strum" }, { Kind::knob, strumSpeed, "speed" },
-                          { Kind::knob, strumSpan, "span" }, { Kind::choice, strumDir, "direction" },
-                          { Kind::knob, humanize, "humanize" } } },
-            { "space",  { { Kind::knob, phaserMix, "phaser" }, { Kind::knob, phaserRate, "drift" },
-                          { Kind::knob, delayTime, "echo" }, { Kind::knob, delayFeedback, "feedback" },
-                          { Kind::knob, delayMix, "echo mix" }, { Kind::knob, reverbSize, "depth" },
-                          { Kind::knob, reverbMix, "reverb" }, { Kind::knob, output, "output" } } },
-        };
-    }
 } // namespace
 
 class ControlPanel::Tab final : public juce::Component
@@ -203,16 +172,16 @@ private:
 class ControlPanel::Page final : public juce::Component
 {
 public:
-    Page (Apvts& state, const std::vector<ControlSpec>& controls)
+    Page (Apvts& state, const PageSpec& spec) : groupBreak (static_cast<size_t> (spec.groupBreak))
     {
-        for (const auto& c : controls)
+        for (const auto& c : spec.controls)
         {
             std::unique_ptr<Cell> cell;
             switch (c.kind)
             {
-                case Kind::knob:   cell = std::make_unique<KnobCell> (state, c.id, c.name); break;
-                case Kind::choice: cell = std::make_unique<ChoiceCell> (state, c.id, c.name); break;
-                case Kind::toggle: cell = std::make_unique<ToggleCell> (state, c.id, c.name); break;
+                case ControlKind::knob:   cell = std::make_unique<KnobCell> (state, c.id, c.name); break;
+                case ControlKind::choice: cell = std::make_unique<ChoiceCell> (state, c.id, c.name); break;
+                case ControlKind::toggle: cell = std::make_unique<ToggleCell> (state, c.id, c.name); break;
             }
             addAndMakeVisible (*cell);
             cells.push_back (std::move (cell));
@@ -222,29 +191,58 @@ public:
     void resized() override
     {
         const int count = static_cast<int> (cells.size());
-        const int width = juce::jmin (kCellWidth, getWidth() / juce::jmax (1, count));
-        int x = (getWidth() - width * count) / 2;
-        for (auto& cell : cells)
+        const int gap = groupBreak > 0 ? kGroupGap : 0;
+        const int width = juce::jmin (kCellWidth, (getWidth() - gap) / juce::jmax (1, count));
+        int x = (getWidth() - width * count - gap) / 2;
+        for (size_t i = 0; i < cells.size(); ++i)
         {
-            cell->setBounds (x, 0, width, getHeight());
+            if (i == groupBreak)
+                x += gap;
+            cells[i]->setBounds (x, 0, width, getHeight());
             x += width;
         }
     }
 
+    /** Marks the four controls a hardware controller is on, or none if negative. */
+    void setMarkedBank (int bank)
+    {
+        if (std::exchange (markedBank, bank) != bank)
+            repaint();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto first = static_cast<size_t> (juce::jmax (0, markedBank)) * kControlsPerBank;
+        if (markedBank < 0 || first >= cells.size())
+            return;
+
+        const auto last = juce::jmin (first + kControlsPerBank, cells.size()) - 1;
+        const auto line = juce::Rectangle<int>::leftTopRightBottom (cells[first]->getX(), 0, cells[last]->getRight(), 1)
+                              .toFloat().reduced (14.0f, 0.0f);
+        g.setColour (palette::aqua.withAlpha (0.45f));
+        g.fillRoundedRectangle (line, 0.5f);
+    }
+
 private:
+    size_t groupBreak;
+    int markedBank = -1;
     std::vector<std::unique_ptr<Cell>> cells;
 };
 
 ControlPanel::ControlPanel (Apvts& state)
 {
-    const auto specs = pageSpecs();
+    const auto& specs = controlPages();
     for (size_t i = 0; i < specs.size(); ++i)
     {
         const int index = static_cast<int> (i);
-        tabs.push_back (std::make_unique<Tab> (specs[i].title, [this, index] { showPage (index); }));
+        tabs.push_back (std::make_unique<Tab> (juce::String::fromUTF8 (specs[i].title), [this, index] {
+            showPage (index);
+            if (onPageChosen)
+                onPageChosen (index);
+        }));
         addAndMakeVisible (*tabs.back());
 
-        pages.push_back (std::make_unique<Page> (state, specs[i].controls));
+        pages.push_back (std::make_unique<Page> (state, specs[i]));
         addChildComponent (*pages.back());
     }
 
@@ -253,8 +251,17 @@ ControlPanel::ControlPanel (Apvts& state)
 
 ControlPanel::~ControlPanel() = default;
 
+void ControlPanel::setMarkedBank (int bank)
+{
+    for (auto& page : pages)
+        page->setMarkedBank (bank);
+}
+
 void ControlPanel::showPage (int index)
 {
+    if (index == currentPage)
+        return;
+
     currentPage = index;
     for (size_t i = 0; i < pages.size(); ++i)
     {
@@ -283,7 +290,7 @@ void ControlPanel::resized()
     auto area = getLocalBounds().reduced (12, 6);
     auto tabRow = area.removeFromTop (kTabHeight);
 
-    const int tabWidth = juce::jmin (84, tabRow.getWidth() / juce::jmax (1, static_cast<int> (tabs.size())));
+    const int tabWidth = juce::jmin (kTabWidth, tabRow.getWidth() / juce::jmax (1, static_cast<int> (tabs.size())));
     tabRow = tabRow.withSizeKeepingCentre (tabWidth * static_cast<int> (tabs.size()), tabRow.getHeight());
     for (auto& tab : tabs)
         tab->setBounds (tabRow.removeFromLeft (tabWidth));

@@ -22,11 +22,13 @@ public:
 
     void paintOverChildren (juce::Graphics&) override;
     void resized() override;
+    void mouseDown (const juce::MouseEvent&) override;
 
 private:
     void timerCallback() override;
     void setVisualsEnabled (bool);
     juce::String tuningSummary() const;
+    void updateXoneK3();
 
     ZitherAudioProcessor& zitherProcessor;
     zither::ui::AquaLookAndFeel lookAndFeel;
@@ -36,6 +38,8 @@ private:
     zither::ui::StringField stringField;
     zither::ui::ControlPanel controls;
     juce::ToggleButton visualsToggle { "visuals" };
+    juce::ToggleButton xoneK3Toggle { "k3" };
+    juce::SharedResourcePointer<zither::XoneK3Hub> xoneK3Hub; // so the toggle can appear when a K3 is plugged in
 
     juce::String summary;
     double lastTick = 0.0;

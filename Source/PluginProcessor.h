@@ -1,5 +1,6 @@
 #pragma once
 
+#include "control/XoneK3Surface.h"
 #include "dsp/StringBank.h"
 #include "fx/FxChain.h"
 #include "tuning/Strummer.h"
@@ -10,10 +11,12 @@
 #include <array>
 #include <atomic>
 
-class ZitherAudioProcessor final : public juce::AudioProcessor
+class ZitherAudioProcessor final : public juce::AudioProcessor,
+                                   private juce::AsyncUpdater
 {
 public:
     ZitherAudioProcessor();
+    ~ZitherAudioProcessor() override;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
@@ -49,8 +52,14 @@ public:
     float takeStringLevel (int stringIndex) noexcept { return stringLevels[static_cast<size_t> (stringIndex)].exchange (0.0f, std::memory_order_relaxed); }
     uint32_t getStrikeCount (int stringIndex) const noexcept { return strikeCounts[static_cast<size_t> (stringIndex)].load (std::memory_order_relaxed); }
 
+    // Xone:K3, message thread only.
+    zither::XoneK3Surface& getXoneK3() noexcept { return xoneK3; }
+    /** Switches the K3 on or off for this instance, and saves the choice with the session. */
+    void setXoneK3Enabled (bool);
+
     // Non-parameter session state, stored as properties on the APVTS tree.
     static constexpr auto visualsProperty = "visuals";
+    static constexpr auto xoneK3Property = "xoneK3";
     static constexpr auto editorWidthProperty = "editorWidth";
     static constexpr auto editorHeightProperty = "editorHeight";
 
@@ -62,6 +71,11 @@ private:
 
     void updateParameters();
     void handleMidi (const juce::MidiMessage&);
+    /** Strums from a string and remembers it in heldString, for whatever key or button is holding it. */
+    void pressString (int& heldString, int stringIndex, float velocity);
+    void releaseString (int& heldString);
+    void playXoneK3Buttons();
+    void handleAsyncUpdate() override; // a session was loaded
     void publishStringActivity() noexcept;
     float getValue (const char* id) const { return parameters.getRawParameterValue (id)->load(); }
     int getIndex (const char* id) const { return static_cast<int> (getValue (id)); }
@@ -78,6 +92,7 @@ private:
     juce::SmoothedValue<float> outputGain;
 
     std::array<int, 128> noteToString {};
+    std::array<int, zither::xoneK3::kNumButtons> buttonToString {};
     std::array<bool, zither::Tuning::kMaxStrings> pendingDamp {};
     bool sustainHeld = false;
     float releaseDamping = 0.0f;
@@ -91,8 +106,20 @@ private:
     juce::AbstractFifo uiStrikeFifo { kUiStrikeCapacity };
     std::array<UiStrike, kUiStrikeCapacity> uiStrikes {};
 
+    // Filled by the MIDI thread, so it can't share the message thread's FIFO above.
+    struct ButtonPress
+    {
+        int button;
+        bool isDown;
+    };
+    static constexpr int kButtonPressCapacity = 128;
+    juce::AbstractFifo buttonPressFifo { kButtonPressCapacity };
+    std::array<ButtonPress, kButtonPressCapacity> buttonPresses {};
+
     std::array<std::atomic<float>, zither::Tuning::kMaxStrings> stringLevels {};
     std::array<std::atomic<uint32_t>, zither::Tuning::kMaxStrings> strikeCounts {};
+
+    zither::XoneK3Surface xoneK3; // last, so it stops listening before anything it uses goes away
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ZitherAudioProcessor)
 };

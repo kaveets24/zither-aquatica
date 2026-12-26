@@ -44,10 +44,14 @@ flowchart LR
         SF[StringField<br/>drag to strum]
         Vis[Animation timer]
     end
+    subgraph MIDI[MIDI thread]
+        K3[Xone:K3 buttons]
+    end
     subgraph Audio[Audio thread]
         PB[processBlock]
     end
     SF -- "strikeString(): AbstractFifo" --> PB
+    K3 -- "its own AbstractFifo" --> PB
     PB -- "std::atomic levels + strike counts" --> Vis
     Knobs[Knobs / host automation] -- "APVTS atomics" --> PB
 ```
@@ -70,6 +74,10 @@ scope.forEach ([this] (int index) { strings.excite (...); });
 
 It works without locks because only one thread ever writes the write index and only one thread ever writes the read
 index. If the FIFO is ever full, the strike is simply dropped. Dropping is better than blocking.
+
+"Single-producer" is a promise the code has to keep. Buttons on a [Xone:K3](../xone-k3.md) arrive on a separate MIDI
+thread, so they can't share the UI's FIFO: two threads could then write the write index at once. They get a second one
+(`buttonPressFifo`), read at the start of the block in the same way.
 
 ### Audio → UI: atomics
 
