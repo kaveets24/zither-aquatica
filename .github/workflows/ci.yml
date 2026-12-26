@@ -135,7 +135,8 @@ jobs:
       - name: pluginval (VST3, strictness 10)
         run: |
           curl -fsSL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL_VERSION/pluginval_Windows.zip"
-          unzip -q pluginval.zip
+          # The Windows runner image has 7-Zip but not unzip.
+          7z x -bso0 -y pluginval.zip
           ./pluginval.exe --strictness-level 10 --verbose \
             --output-dir pluginval-logs --validate "$ARTEFACTS/VST3/$PRODUCT.vst3"
 
