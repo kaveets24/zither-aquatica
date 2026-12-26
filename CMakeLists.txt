@@ -57,7 +57,7 @@ juce_add_plugin(Zither
     # Hosts identify the plugin in saved sessions by these. They're permanent: never change them after a release.
     PRODUCT_NAME                "Zither Aquatica"
     COMPANY_NAME                "Steven Kveton"
-    COMPANY_WEBSITE             "https://github.com/kaveets24/zither"
+    COMPANY_WEBSITE             "https://github.com/kaveets24/zither-aquatica"
     BUNDLE_ID                   com.github.kaveets24.zitheraquatica
     PLUGIN_MANUFACTURER_CODE    Skvt
     PLUGIN_CODE                 Zaqa

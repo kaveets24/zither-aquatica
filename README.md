@@ -6,14 +6,14 @@ over a drone, with strings that never quite stop ringing.
 
 ## Install
 
-Download the latest installer from [Releases](https://github.com/kaveets24/zither/releases).
+Download the latest installer from [Releases](https://github.com/kaveets24/zither-aquatica/releases).
 
 These are free beta builds that aren't code-signed yet, so macOS and Windows warn you before installing. That's expected
 for unsigned software. The full source is in this repository, and each release lists SHA256 checksums in `SHA256SUMS.txt`.
 
 **macOS** (11 Big Sur or later, Apple Silicon or Intel)
 
-1. Open `Zither Aquatica <version>.pkg`.
+1. Open `Zither.Aquatica.<version>.pkg`.
 2. If macOS says it can't be opened because it's from an unidentified developer, open **System Settings → Privacy &
    Security**, scroll down to the message about Zither Aquatica, click **Open Anyway** and confirm.
 3. Follow the installer. It installs the VST3 plug-in, the Audio Unit and the Standalone app. Choose **Customize** to skip any of them.
@@ -21,11 +21,11 @@ for unsigned software. The full source is in this repository, and each release l
 
 **Windows** (10 or 11, 64-bit)
 
-1. Run `Zither Aquatica <version> Setup.exe`.
+1. Run `Zither.Aquatica.<version>.Setup.exe`.
 2. If SmartScreen says "Windows protected your PC", click **More info → Run anyway**.
 3. The VST3 goes into `C:\Program Files\Common Files\VST3`, where every VST3 host looks. Rescan plug-ins in your DAW.
 
-Prefer no installer? Unzip `Zither Aquatica <version> VST3 Windows.zip` and copy `Zither Aquatica.vst3` into
+Prefer no installer? Unzip `Zither.Aquatica.<version>.VST3.Windows.zip` and copy `Zither Aquatica.vst3` into
 `C:\Program Files\Common Files\VST3`.
 
 **Uninstall.** On macOS, delete `Zither Aquatica.vst3` and `Zither Aquatica.component` from
@@ -65,7 +65,7 @@ cmake --build build --config Release --target zither_tests zither_plugin_tests -
 
 The build doesn't install the plugin, because the system VST3 folder needs admin rights. Copy
 `build/Zither_artefacts/Release/VST3/Zither Aquatica.vst3` into `C:\Program Files\Common Files\VST3`. No Windows machine?
-Every CI run uploads a `Zither-Aquatica-VST3-Windows-x64` artifact that has passed pluginval.
+Every CI run uploads an `installer-windows` artifact (Setup.exe and a VST3 zip) that has passed pluginval.
 
 ## Realtime safety
 

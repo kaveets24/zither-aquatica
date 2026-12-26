@@ -135,7 +135,8 @@ jobs:
       - name: pluginval (VST3, strictness 10)
         run: |
           curl -fsSL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL_VERSION/pluginval_Windows.zip"
-          unzip -q pluginval.zip
+          # The Windows runner image has 7-Zip but not unzip.
+          7z x -bso0 -y pluginval.zip
           ./pluginval.exe --strictness-level 10 --verbose \
             --output-dir pluginval-logs --validate "$ARTEFACTS/VST3/$PRODUCT.vst3"
 
@@ -167,7 +168,8 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  # Only on vX.Y.Z tags. Always a draft: the release goes public when someone reviews it and clicks Publish.
+  # Only on vX.Y.Z tags. Pushing a tag creates a draft, which goes public when someone reviews it and clicks Publish.
+  # Creating the release on GitHub also pushes the tag: then the installers are added to that release.
   release:
     name: Draft release
     if: startsWith(github.ref, 'refs/tags/v')
@@ -195,14 +197,23 @@ jobs:
           path: dist
           merge-multiple: true
 
+      # GitHub turns spaces in asset names into dots. Rename first, so SHA256SUMS.txt lists the names people download.
       - name: Checksums
         working-directory: dist
-        run: sha256sum -- * | tee SHA256SUMS.txt
+        run: |
+          for file in *' '*; do mv -- "$file" "${file// /.}"; done
+          sha256sum -- * | tee SHA256SUMS.txt
 
-      - name: Draft the release
+      - name: Draft the release, or add to an existing one
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            # --clobber, so re-running the job replaces the installers and their checksums together.
+            gh release upload "$GITHUB_REF_NAME" --clobber dist/*
+            exit 0
+          fi
+
           flags=(--draft --generate-notes --title "Zither Aquatica ${GITHUB_REF_NAME#v}")
           # 0.x versions and -rc/-beta tags are betas.
           if [[ "$GITHUB_REF_NAME" == v0.* || "$GITHUB_REF_NAME" == *-* ]]; then
