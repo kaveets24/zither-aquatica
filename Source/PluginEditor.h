@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "ui/AquaLookAndFeel.h"
 #include "ui/ControlPanel.h"
+#include "ui/DolphinPod.h"
 #include "ui/StringField.h"
 #include "ui/WaterScene.h"
 
@@ -31,6 +32,7 @@ private:
     zither::ui::AquaLookAndFeel lookAndFeel;
 
     zither::ui::WaterScene scene;
+    zither::ui::DolphinPod dolphins;
     zither::ui::StringField stringField;
     zither::ui::ControlPanel controls;
     juce::ToggleButton visualsToggle { "visuals" };

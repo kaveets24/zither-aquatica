@@ -73,6 +73,7 @@ int StringField::stringNear (float y, float tolerance) const
 void StringField::update (double deltaSeconds, bool animate)
 {
     refreshTuning();
+    latestStrike.reset();
 
     const auto dt = static_cast<float> (deltaSeconds);
     const int n = tuning.getNumStrings();
@@ -105,7 +106,9 @@ void StringField::update (double deltaSeconds, bool animate)
             // Hands never land in exactly the same spot: scatter the strike point a little per string.
             const bool touched = s.touchX >= 0.0f && now - s.touchTime < 250.0;
             const float scatter = stringArea().getWidth() * 0.07f * std::sin (static_cast<float> (i) * 2.39f);
-            spawnEffects (i, touched ? s.touchX : strikeX + scatter, juce::jmax (0.35f, target));
+            const float x = touched ? s.touchX : strikeX + scatter;
+            spawnEffects (i, x, juce::jmax (0.35f, target));
+            latestStrike = { x, stringY (i) };
             s.touchX = -1.0f;
         }
     }
