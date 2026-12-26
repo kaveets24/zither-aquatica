@@ -4,6 +4,8 @@ An open-tuned, physically modelled zither instrument (VST3 / AU / Standalone) bu
 The sound it is reaching for is Laraaji's *Flow Goes The Universe* (1992): weightless, cascading shimmer
 over a drone, with strings that never quite stop ringing.
 
+![Zither Aquatica: glowing strings hanging in open water, with two dolphins swimming past and a glass panel of controls below](docs/images/zither-aquatica.png)
+
 ## Install
 
 Download the latest installer from [Releases](https://github.com/kaveets24/zither-aquatica/releases).
