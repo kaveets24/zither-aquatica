@@ -4,6 +4,9 @@
 
 namespace
 {
+// The K3's buttons aren't velocity sensitive: they always send 127, which would hammer every string.
+constexpr float kButtonVelocity = 0.6f;
+
 float softClip (float x) noexcept
 {
     constexpr float knee = 0.85f;
@@ -17,11 +20,31 @@ float softClip (float x) noexcept
 
 ZitherAudioProcessor::ZitherAudioProcessor()
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-      parameters (*this, nullptr, "ZitherState", zither::param::createLayout())
+      parameters (*this, nullptr, "ZitherState", zither::param::createLayout()),
+      xoneK3 (parameters, [this] (int button, bool isDown) {
+          buttonPressFifo.write (1).forEach ([&] (int index) { buttonPresses[static_cast<size_t> (index)] = { button, isDown }; });
+      })
 {
     noteToString.fill (-1);
+    buttonToString.fill (-1);
     parameters.state.setProperty (stateVersionProperty, kStateVersion, nullptr);
     parameters.state.setProperty (visualsProperty, true, nullptr);
+}
+
+ZitherAudioProcessor::~ZitherAudioProcessor()
+{
+    cancelPendingUpdate();
+}
+
+void ZitherAudioProcessor::setXoneK3Enabled (bool enabled)
+{
+    parameters.state.setProperty (xoneK3Property, enabled, nullptr);
+    xoneK3.setEnabled (enabled);
+}
+
+void ZitherAudioProcessor::handleAsyncUpdate()
+{
+    xoneK3.setEnabled (parameters.state.getProperty (xoneK3Property, false));
 }
 
 void ZitherAudioProcessor::strikeString (int stringIndex, float velocity)
@@ -61,6 +84,7 @@ void ZitherAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock
 
     tuningValid = false;
     noteToString.fill (-1);
+    buttonToString.fill (-1);
     pendingDamp.fill (false);
     sustainHeld = false;
 
@@ -100,6 +124,45 @@ void ZitherAudioProcessor::updateParameters()
     outputGain.setTargetValue (juce::Decibels::decibelsToGain (getValue (param::output)));
 }
 
+void ZitherAudioProcessor::pressString (int& heldString, int stringIndex, float velocity)
+{
+    heldString = stringIndex;
+    pendingDamp[static_cast<size_t> (stringIndex)] = false;
+    strummer.noteOn (stringIndex, velocity, tuning.getNumStrings(), [this] (int s, float v) { strings.excite (s, v); });
+}
+
+void ZitherAudioProcessor::releaseString (int& heldString)
+{
+    // Zither strings ring after release unless release damping is turned up.
+    const int stringIndex = std::exchange (heldString, -1);
+    if (stringIndex < 0 || releaseDamping <= 0.0f)
+        return;
+
+    if (sustainHeld)
+        pendingDamp[static_cast<size_t> (stringIndex)] = true;
+    else
+        strings.setDamped (stringIndex, true);
+}
+
+void ZitherAudioProcessor::playXoneK3Buttons()
+{
+    const auto scope = buttonPressFifo.read (buttonPressFifo.getNumReady());
+    scope.forEach ([this] (int index) {
+        const auto press = buttonPresses[static_cast<size_t> (index)];
+        auto& held = buttonToString[static_cast<size_t> (press.button)];
+        if (! press.isDown)
+        {
+            releaseString (held);
+            return;
+        }
+
+        const int numStrings = tuning.getNumStrings();
+        const int stringIndex = zither::xoneK3::firstButtonString (numStrings, xoneK3.getButtonOffset()) + press.button;
+        if (stringIndex < numStrings) // a bank of fewer than 16 strings leaves the top buttons silent
+            pressString (held, stringIndex, kButtonVelocity);
+    });
+}
+
 void ZitherAudioProcessor::handleMidi (const juce::MidiMessage& message)
 {
     if (message.isNoteOn())
@@ -109,23 +172,11 @@ void ZitherAudioProcessor::handleMidi (const juce::MidiMessage& message)
         if (stringIndex < 0)
             return;
 
-        noteToString[static_cast<size_t> (note)] = stringIndex;
-        pendingDamp[static_cast<size_t> (stringIndex)] = false;
-        strummer.noteOn (stringIndex, message.getFloatVelocity(), tuning.getNumStrings(),
-                         [this] (int s, float v) { strings.excite (s, v); });
+        pressString (noteToString[static_cast<size_t> (note)], stringIndex, message.getFloatVelocity());
     }
     else if (message.isNoteOff())
     {
-        // Zither strings ring after release unless release damping is turned up.
-        auto& mapped = noteToString[static_cast<size_t> (message.getNoteNumber())];
-        const int stringIndex = std::exchange (mapped, -1);
-        if (stringIndex < 0 || releaseDamping <= 0.0f)
-            return;
-
-        if (sustainHeld)
-            pendingDamp[static_cast<size_t> (stringIndex)] = true;
-        else
-            strings.setDamped (stringIndex, true);
+        releaseString (noteToString[static_cast<size_t> (message.getNoteNumber())]);
     }
     else if (message.isSustainPedalOn())
     {
@@ -165,6 +216,8 @@ void ZitherAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             strings.excite (s.stringIndex, s.velocity);
         });
     }
+
+    playXoneK3Buttons();
 
     auto* left = buffer.getWritePointer (0);
     auto* right = buffer.getWritePointer (1);
@@ -230,6 +283,9 @@ void ZitherAudioProcessor::setStateInformation (const void* data, int sizeInByte
     // defaults. tests/PluginStateTests.cpp pins both, so a JUCE upgrade can't quietly change them.
     loaded.setProperty (stateVersionProperty, kStateVersion, nullptr);
     parameters.replaceState (loaded);
+
+    // Hosts may load sessions on any thread, but MIDI ports are opened on the message thread.
+    triggerAsyncUpdate();
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

@@ -37,9 +37,10 @@ FetchContent_Declare(juce
     GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(juce)
 
-# Pure C++ DSP core (strings, exciters, tuning, strummer). No JUCE dependency, so the
+# Pure C++ core (strings, exciters, tuning, strummer, controller map). No JUCE dependency, so the
 # unit tests build and run quickly without pulling in the plugin.
 add_library(zither_core STATIC
+    Source/control/XoneK3Map.cpp
     Source/dsp/WaveguideString.cpp
     Source/dsp/Exciter.cpp
     Source/dsp/StringBank.cpp
@@ -75,8 +76,11 @@ juce_add_plugin(Zither
 set(ZITHER_PLUGIN_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/PluginProcessor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/PluginEditor.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Source/control/XoneK3Hub.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Source/control/XoneK3Surface.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/fx/FxChain.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/ui/AquaLookAndFeel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/Source/ui/ControlPages.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/ui/ControlPanel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/ui/DolphinPod.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Source/ui/StringField.cpp

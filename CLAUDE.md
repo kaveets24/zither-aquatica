@@ -28,7 +28,8 @@ These define the instrument. Don't trade them away for features.
   `juce::ScopedNoDenormals` on the audio thread.
 - **UI ↔ audio only through lock-free channels.** The UI reads `std::atomic` levels and strike counters, and sends
   strikes through an `AbstractFifo` (`ZitherAudioProcessor::strikeString`). The UI never touches DSP objects.
-- **JUCE-free, tested DSP core.** `Source/dsp/` and `Source/tuning/` are plain C++20 with no JUCE includes. DSP
+  The K3's buttons arrive on a MIDI thread, so they have their own FIFO: each one has a single producer.
+- **JUCE-free, tested DSP core.** `Source/dsp/`, `Source/tuning/` and `Source/control/XoneK3Map` are plain C++20 with no JUCE includes. DSP
   changes keep the tests in `tests/` green and add tests for new behaviour. Pitch must stay within ±3 cents at
   44.1/48/96 kHz across the inharmonicity range.
 - **Sample-rate independent.** Specify filters in Hz/seconds, never per sample.
@@ -47,6 +48,7 @@ These define the instrument. Don't trade them away for features.
 | Strum | Each key sweeps 1–8 neighbouring strings up/down/alternating, with humanize, scheduled sample-accurately across blocks. | `tuning/Strummer` |
 | Tail | Slow phaser → ping-pong delay (feedback band-limited 140 Hz–4.5 kHz) → Freeverb-style reverb → output gain → soft clip. | `fx/FxChain` |
 | Playing | MIDI keys, sustain pedal, and dragging across the on-screen strings (the hand is the strummer). | `PluginProcessor`, `ui/StringField` |
+| Xone:K3 | Opt-in hardware control: encoders move the current page (SHIFT for controls 5–8), LAYER turns the page, 16 buttons strum. Listens to the port directly, not through the host. Works with the factory map on any K3 layer or channel. See `docs/xone-k3.md`. | `control/XoneK3*`, `ui/ControlPages` |
 
 ## Visual identity
 
@@ -57,7 +59,8 @@ are anchored in px to the top and bottom edges, so they frame the strings at any
 blobs: everything is translucent water and light.
 
 - **Clean and minimal interface.** The scene is the backdrop. Controls live on one frosted-glass panel, split into
-  pages (Tune · Strike · String · Strum · Space) so only a handful of controls show at once. Thin ring knobs,
+  pages (Tune and Strike · String · Strum · Space) so only a handful of controls show at once. A page holds at most eight,
+  in two banks of four, to match the K3's encoders. Thin ring knobs,
   lowercase letter-spaced labels, values in faint text. No boxes, bevels or skeuomorphic hardware.
 - **Optional visual layer that follows the zither.** The strings are drawn across the water. When struck, they
   vibrate with their real decay, send ripples out from the strike point, and release bubbles. Root strings are
@@ -83,10 +86,13 @@ Source/
   dsp/                JUCE-free: WaveguideString, Exciter, StringBank, Random
   tuning/             JUCE-free: Tuning, Strummer
   fx/                 FxChain (JUCE dsp)
+  control/            XoneK3Map (JUCE-free: decodes the hardware), XoneK3Hub (one shared MIDI port per process),
+                      XoneK3Surface (per instance: page, SHIFT, encoders → parameters)
   ui/                 Palette, AquaLookAndFeel, WaterScene (surface waves, light, swells),
                       DolphinPod (curious visitors that follow the playing),
-                      StringField (strings visualizer + touch strumming), ControlPanel (paged controls)
-tests/                Catch2 tests: the core (zither_tests) plus session state and dolphin behaviour (zither_plugin_tests)
+                      StringField (strings visualizer + touch strumming), ControlPages (the page list, shared with
+                      the K3), ControlPanel (paged controls)
+tests/                Catch2 tests: the core (zither_tests) plus session state, dolphin and K3 behaviour (zither_plugin_tests)
 docs/wiki/            Learning wiki: one page per DSP concept, linked to the code
 packaging/            Installers: macos/build-pkg.sh (.pkg), windows/ZitherAquatica.iss (Inno Setup)
 ```
