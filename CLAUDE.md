@@ -118,6 +118,8 @@ Releases are built by CI from a tag and published by hand.
 2. Tag and push: `git tag v0.1.0 && git push origin v0.1.0`. For a test or beta build, use a pre-release tag such as `v0.1.0-rc.1`.
 3. CI builds, validates and packages macOS and Windows, checks that the tag matches the CMake version, and drafts a GitHub
    Release with the installers and `SHA256SUMS.txt`. 0.x and `-rc` tags are marked pre-release.
+   Don't create the release on GitHub yourself: it would be public before CI has built the installers. If that happens,
+   CI adds them to the existing release when it finishes.
 4. Install from the draft on at least one machine, edit the notes, then **Publish**. Nothing is public until then.
 
 Before the first public release, run the manual host checks: Logic, Ableton and Reaper on macOS, and Reaper on Windows.
